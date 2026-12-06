@@ -6,6 +6,7 @@ use std::io::{self, BufReader, BufRead};
 use std::env;
 use regex::Regex;
 use itertools::iproduct;
+use std::collections::VecDeque;
 
 fn main() -> io::Result<()> {
     let args: Vec<String> = env::args().collect();
@@ -13,9 +14,9 @@ fn main() -> io::Result<()> {
 
     let microwave = read_input(input)?;
 
-    println!("{:?}", microwave);
-
     solve1(&microwave);
+
+    solve2(&microwave);
 
     Ok(())
 }
@@ -30,13 +31,40 @@ fn solve1(microwave: &Microwave)  {
             tmp.press_button(&microwave.buttons[i]);
             tmp.press_button(&microwave.buttons[j]);
             tmp.press_button(&microwave.buttons[k]);
-            
+
             tmp.state
         }).collect();
 
     let result: u64 = set.iter().sum();
 
     println!("{} is the sum of every number reachable in at most three button presses", result);
+}
+
+fn solve2(microwave: &Microwave) {
+    let n = microwave.buttons.len();
+    let mut todo: VecDeque<(Microwave, usize)> = VecDeque::new();
+    let mut seen: HashSet<u64> = HashSet::new();
+    for i in 0..n {
+        todo.push_back((microwave.clone(), i));
+    }
+
+    while let Some((state, button_index)) = todo.pop_front() {
+        let mut next = state.clone();
+        let button = next.buttons[button_index];
+        next.press_button(&button);
+
+        if !seen.contains(&next.state) {
+            seen.insert(next.state);
+            for i in 0..n {
+                todo.push_back((next.clone(), i));
+            }
+        }
+
+    }
+
+    let result: u64 = seen.iter().sum();
+
+    println!("{} is the sum of every number reachable in any number of button presses", result);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,14 +75,22 @@ struct Microwave {
 
 impl Microwave {
     fn press_button(&mut self, button: &Button) {
+        let my_max = 9999;
 
         match button {
             Button::Const(n) => {
-                self.state = self.state * 10 + n;
+                let candidate = self.state * 10 + n;
+                if candidate <= my_max {
+                    self.state = candidate
+                }
+
             }
 
             Button::Multiply(n) => {
-                self.state *= n;
+                let candidate = self.state * n;
+                if candidate <= my_max {
+                    self.state = candidate
+                }
             }
 
             Button::Divide(n) => {
@@ -70,7 +106,10 @@ impl Microwave {
             }
 
             Button::Oct => {
-                self.state = format!("{:o}", self.state).parse().unwrap();
+                let candidate = format!("{:o}", self.state).parse().unwrap();
+                if candidate <= my_max {
+                    self.state = candidate
+                }
             }
 
             Button::Bksp => {
