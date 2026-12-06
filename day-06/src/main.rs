@@ -40,8 +40,8 @@ fn solve(input: &Vec<(usize, Vec<usize>)>) {
     let max_x = map.values().map(|x| x.x).max().unwrap();
     let max_y = map.values().map(|x| x.y).max().unwrap();
 
-    let middle_x = (max_x - minx / 2) + minx;
-    let middle_y = (max_y - miny / 2) + miny;
+    let middle_x = ((max_x - minx) / 2) + minx;
+    let middle_y = ((max_y - miny) / 2) + miny;
 
     let ll =  Point::new(minx, max_y);
     let ur =  Point::new(max_x, miny);
@@ -76,8 +76,19 @@ fn solve_h(
                 .count()
         });
 
+    // All nodes have been placed. Validate all required connections.
     let Some(next_node) = next_node else {
-        return Some(node_placements);
+        let valid = node_to_connections.iter().all(|(node, connections)| {
+            let p = &node_placements[node];
+
+            connections.iter().all(|other| {
+                let q = &node_placements[other];
+
+                p.x.abs_diff(q.x) + p.y.abs_diff(q.y) == 1
+            })
+        });
+
+        return valid.then_some(node_placements);
     };
 
     // Place the first node at the origin.
@@ -95,14 +106,13 @@ fn solve_h(
         .filter_map(|node| node_placements.get(node))
         .collect();
 
-    // Generate the intersection of all available neighbouring positions.
+    // Generate candidates adjacent to ALL already placed neighbours.
     let candidate_points: Vec<Point> = placed_neighbours.first()?
         .neighbours()
         .filter(|p| !populated_points.contains(p))
         .filter(|p| {
             placed_neighbours.iter().all(|other| {
-                p.x.abs_diff(other.x) <= 1
-                    && p.y.abs_diff(other.y) <= 1
+                p.x.abs_diff(other.x) + p.y.abs_diff(other.y) == 1
             })
         })
         .collect();
