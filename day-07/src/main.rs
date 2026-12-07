@@ -14,12 +14,12 @@ fn main() -> io::Result<()> {
 
     let input = read_input(input)?;
 
-    solve1(&input);
+    solve(&input);
 
     Ok(())
 }
 
-fn solve1(input: &Vec<Position>) {
+fn solve(input: &Vec<Position>) {
     let location_map: HashMap<String, Position> =
         input.iter()
              .map(|position| {
@@ -33,12 +33,17 @@ fn solve1(input: &Vec<Position>) {
              .collect();
 
     let res: Point = do_solve("SHOVEL", &location_map);
-    println!("{:?} are the coordinates of the SHOVEL", res)
+    println!("{:?} are the coordinates of the SHOVEL", res);
+
+    let res: Point = do_solve("X", &location_map);
+    println!("{:?} are the coordinates of the X", res);
 }
 
 fn do_solve(item: &str,
             location_map: &HashMap<String, Position>) -> Point {
-    let position = location_map.get(item).unwrap();
+
+
+    let position = do_get_image_location(item, location_map);
 
     match position {
         Position::Direct(_, point) => {
@@ -46,12 +51,12 @@ fn do_solve(item: &str,
         }
 
         Position::RelativeToReference(_, reference, offset) => {
-            do_solve(reference, location_map).add(offset)
+            do_solve(reference.as_str(), location_map).add(&offset)
         }
 
         Position::BetweenReference(_, reference1, reference2) => {
-            let l = do_solve(reference1, location_map);
-            let r = do_solve(reference2, location_map);
+            let l = do_solve(reference1.as_str(), location_map);
+            let r = do_solve(reference2.as_str(), location_map);
 
             let min_x = min(l.x, r.x);
             let min_y = min(l.y, r.y);
@@ -67,6 +72,73 @@ fn do_solve(item: &str,
     }
 }
 
+fn do_get_image_location(item: &str,
+                         location_map: &HashMap<String, Position>) -> Position {
+    println!("Testing to find {}", item);
+
+    let pos = location_map.get(item);
+    if  pos.is_some() {
+        return pos.unwrap().clone();
+    }
+
+    location_map.values()
+        .find_map(|position| {
+            match position {
+                Position::Direct(_, _) => {
+                    None
+                },
+                Position::RelativeToReference(original, name, post) => {
+                    if name == item {
+                        Some(Position::RelativeToReference(item.to_string(), original.clone(), post.invert()) )
+                    } else {
+                        None
+                    }
+                },
+                Position::BetweenReference(name, l, r) => {
+                    if l == item {
+                        // let x1 = do_solve(name, location_map);
+                        // let x2 =  do_solve(r, location_map);
+                        //
+                        // let min_x = min(x1.x, x2.x);
+                        // let min_y = min(x1.y, x2.y);
+                        //
+                        // let max_x = max(x1.x, x2.x);
+                        // let max_y = max(x1.y, x2.y);
+                        //
+                        // let dx = max_x - min_x;
+                        // let dy = max_y - min_y;
+                        //
+                        // let new_pos : Point =  x1.add(& Point {x: -dx, y: -dy});
+                        //
+                        // return Some(Position::Direct(item.to_string(), new_pos))
+                        return None
+                    } else if {r == item} {
+
+                        // let x1 = do_solve(name, location_map);
+                        // let x2 =  do_solve(l, location_map);
+                        //
+                        // let min_x = min(x1.x, x2.x);
+                        // let min_y = min(x1.y, x2.y);
+                        //
+                        // let max_x = max(x1.x, x2.x);
+                        // let max_y = max(x1.y, x2.y);
+                        //
+                        // let dx = max_x - min_x;
+                        // let dy = max_y - min_y;
+                        //
+                        // let new_pos : Point =  x1.add(& Point {x: dx, y: dy});
+                        //
+                        // return Some(Position::Direct(item.to_string(), new_pos))
+                        return None
+
+                    } else {
+                        None
+                    }
+                },
+            }
+        }).unwrap()
+}
+
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
 struct Point {
     x: i32,
@@ -76,6 +148,10 @@ struct Point {
 impl Point {
     fn add(&self, other: &Point) -> Self {
         Point { x: self.x + other.x, y: self.y + other.y  }
+    }
+
+    fn invert(&self) -> Self {
+        Point { x: -self.x, y: -self.y }
     }
 }
 
