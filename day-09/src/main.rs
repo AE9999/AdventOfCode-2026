@@ -18,7 +18,6 @@ fn main() -> io::Result<()> {
 fn solve(grid: &Grid) {
     let mut g = grid.clone();
     let res = set_forced(&mut g);
-    g.print();
     println!("{} microseconds it would take take to print a partially-repaired mainboard with as many traces as you can deduce", res);
 }
 
@@ -27,6 +26,7 @@ fn set_forced(grid: &mut Grid) -> usize {
     let mut forced_print_cost = 0usize;
 
     loop {
+        println!("Starting iteration");
         grid.print();
         let to_update : Vec<(Point, char)> =
             grid.points().filter_map(|point| {
@@ -35,40 +35,56 @@ fn set_forced(grid: &mut Grid) -> usize {
                         None
                     },
                     &'.' => {
-                        let connectable_neighbours = grid.connectable_neighbours(&point);
-                        if connectable_neighbours.len() > 2 {
-                            None
-                        } else if connectable_neighbours.len() < 2 {
-                            println!("point: {:?} -> connectable_neighbours: {:?} ", point, connectable_neighbours );
-                            panic!("Inconsistent state A");
-                        }
-                        else {
-                            let up =  point.add(&Point { x: 0, y: -1});
-                            let down = point.add(&Point { x: 0, y: 1});
-                            let left = point.add(&Point { x: -1, y: 0});
-                            let right = point.add(&Point { x: 1, y: 0});
+                        let up =  point.add(&Point { x: 0, y: -1});
+                        let down = point.add(&Point { x: 0, y: 1});
+                        let left = point.add(&Point { x: -1, y: 0});
+                        let right = point.add(&Point { x: 1, y: 0});
 
-                            if connectable_neighbours.contains(&up) &&
-                               connectable_neighbours.contains(&down) {
-                                Some((point, '|'))
-                            } else if  connectable_neighbours.contains(&left) &&
-                                connectable_neighbours.contains(&right) {
-                                Some((point, '-'))
-                            }  else if connectable_neighbours.contains(&up) &&
-                                connectable_neighbours.contains(&left) {
-                                Some((point, 'J'))
-                            } else if connectable_neighbours.contains(&up) &&
-                                connectable_neighbours.contains(&right) {
-                                Some((point, 'L'))
-                            } else if connectable_neighbours.contains(&down) &&
-                                connectable_neighbours.contains(&left) {
-                                Some((point, '7'))
-                            } else if connectable_neighbours.contains(&down) &&
-                                connectable_neighbours.contains(&right) {
-                                Some((point, 'F'))
-                            } else {
-                                panic!("Inconsistent state B")
-                            }
+                        let free_neighbours = grid.free_neighbours(&point);
+                        let connectable_neighbours = grid.connectable_neighbours(&point);
+                        let mut effective_endpoints: Vec<Point> = Vec::new();
+
+                        if free_neighbours.len() == 2 && connectable_neighbours.len() == 0 {
+                            effective_endpoints.push(free_neighbours[0].clone());
+                            effective_endpoints.push(free_neighbours[1].clone());
+                        } else if connectable_neighbours.len() == 2 {
+                            effective_endpoints.push(connectable_neighbours[0].clone());
+                            effective_endpoints.push(connectable_neighbours[1].clone());
+                        } else if connectable_neighbours.len() == 1 && free_neighbours.len() == 1 {
+                            effective_endpoints.push(free_neighbours[0].clone());
+                            effective_endpoints.push(connectable_neighbours[0].clone());
+                        } else {
+                            return None
+                        }
+
+                        // effective_endpoints
+
+                        if effective_endpoints.contains(&up) &&
+                            effective_endpoints.contains(&down) {
+                            println!("point: {:?} -> effective_endpoints: {:?} -> | ", point, effective_endpoints );
+                            Some((point, '|'))
+                        } else if  effective_endpoints.contains(&left) &&
+                            effective_endpoints.contains(&right) {
+                            println!("point: {:?} -> effective_endpoints: {:?} -> - ", point, effective_endpoints );
+                            Some((point, '-'))
+                        }  else if effective_endpoints.contains(&up) &&
+                            effective_endpoints.contains(&left) {
+                            println!("point: {:?} -> effective_endpoints: {:?} -> J ", point, effective_endpoints );
+                            Some((point, 'J'))
+                        } else if effective_endpoints.contains(&up) &&
+                            effective_endpoints.contains(&right) {
+                            println!("point: {:?} -> effective_endpoints: {:?} -> L ", point, effective_endpoints );
+                            Some((point, 'L'))
+                        } else if effective_endpoints.contains(&down) &&
+                            effective_endpoints.contains(&left) {
+                            println!("point: {:?} -> effective_endpoints: {:?} -> 7 ", point, effective_endpoints );
+                            Some((point, '7'))
+                        } else if effective_endpoints.contains(&down) &&
+                            effective_endpoints.contains(&right) {
+                            println!("point: {:?} -> effective_endpoints: {:?} -> F ", point, effective_endpoints );
+                            Some((point, 'F'))
+                        } else {
+                            panic!("Inconsistent state B")
                         }
                     },
                     &'|' => {
@@ -185,13 +201,35 @@ impl Grid {
         }
     }
 
+    fn free_neighbours(&self, point: &Point) -> Vec<Point> {
+        let dxdys =
+            vec![
+                Point::new(-1, 0),
+                Point::new(1, 0),
+                Point::new(0, 1),
+                Point::new(0, -1),
+            ];
+        dxdys.iter().filter_map(|&dxdy| {
+            let n_point = point.add(&dxdy);
+            let nchar = self.char_at(&n_point);
+            match nchar {
+                Some('.') => {
+                    Some(n_point)
+                }
+                _ => {
+                    None
+                }
+            }
+        }).collect()
+    }
+
     fn connectable_neighbours(&self, point: &Point) -> Vec<Point>  {
         let dxdys =
             vec![
-                (Point::new(-1, 0), ['.', '-', 'J', '7']),
-                (Point::new(1, 0), ['.', '-', 'F', 'L']),
-                (Point::new(0, 1), ['.', '|', 'F', '7']),
-                (Point::new(0, -1),  ['.', '|', 'L', 'J']),
+                (Point::new(-1, 0), ['-', 'F', 'L' ]),
+                (Point::new(1, 0), ['-', 'J', '7' ]),
+                (Point::new(0, 1), ['|', 'L', 'J']),
+                (Point::new(0, -1),  ['|', 'F', '7']),
             ];
 
         dxdys.iter().filter_map(|&(dxdy, connectable_chars)| {
