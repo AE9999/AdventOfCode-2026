@@ -31,30 +31,29 @@ fn solve2(grid: &Grid, changed: Option<Point> ) -> Option<Grid> {
     let mut grid = grid.clone();
     set_forced(&mut grid);
 
-    if changed.is_some() && !grid.is_correct(&changed.unwrap()) {
+    let rvalue =  grid.is_correct(changed);
+
+    if !rvalue.0 {
         return None;
     }
 
-    let point = grid.best_free_point();
+    if rvalue.1.is_none()  {
+        return Some(grid);
+    }
 
-    // println!("Possible options: {:?}", point);
+    let point = rvalue.1.unwrap();
 
-    match point {
-        Some((point, options)) => {
-            for option in options {
-                let mut next_grid = grid.clone();
-                next_grid.update_char(&point, option);
-                let sollution = solve2(&mut next_grid, Some(point));
-                if sollution.is_some() {
-                    return sollution
-                }
-            }
-            return None
-        }
-        None => {
-            Some(grid)
+    for option in grid.candidates_for_point(&point) {
+        let mut next_grid = grid.clone();
+        next_grid.update_char(&point, option);
+        let sollution = solve2(&mut next_grid, Some(point));
+        if sollution.is_some() {
+            return sollution
         }
     }
+    return None
+
+
 
 
 
@@ -401,16 +400,21 @@ impl Grid {
 
 
 
-    fn is_correct(&self, start: &Point) -> bool {
+    fn is_correct(&self, start: Option<Point>) -> (bool, Option<Point>) {
         let mut seen: HashSet<Point> = HashSet::new();
         let mut todo: VecDeque<Point> = VecDeque::new();
         let mut closed = true;
+        let mut next_branch: Option<Point> = None;
 
         if self.points().any(
             |point| {!self.placement_is_correct(&point)}
         ) {
-            return false
+            return (false, None);
         }
+
+        let start =
+            if start.is_some() { start.unwrap() }
+            else { self.best_free_point().unwrap().0 };
 
         let amount_of_circuits =
             self.points()
@@ -419,7 +423,7 @@ impl Grid {
                     char != Some(&'.') && char != Some(&'#')
                 }).count();
 
-        todo.push_back(*start);
+        todo.push_back(start);
 
         while let Some(point) = todo.pop_front() {
             let c = self.char_at(&point).unwrap();
@@ -455,10 +459,11 @@ impl Grid {
 
             let next_entries = match c {
                 &'.' => {
+                    next_branch = Some(point);
                     Vec::new()
                 }
                 &'#' => {
-                    Vec::new()
+                    panic!("Unexpected state E");
                 }
                 &'|' => {
                     vec![
@@ -512,7 +517,17 @@ impl Grid {
             }
         }
 
-        !closed || seen.len() == amount_of_circuits
+        let correct = !closed || seen.len() == amount_of_circuits;
+
+        if !correct {
+            return (false, None)
+        }
+
+        let next =
+            if next_branch.is_some() { next_branch }
+            else { self.best_free_point().map(|x| x.0) };
+
+        (correct, next)
     }
 }
 
