@@ -31,6 +31,10 @@ fn solve2(grid: &Grid, changed: Option<Point> ) -> Option<Grid> {
     let mut grid = grid.clone();
     set_forced(&mut grid);
 
+    let x: Vec<Point> = grid.points()
+        .filter(|point| grid.char_at(point) == Some(&'.')).collect();
+    println!("remaining -> {}" , x.len());
+
     let rvalue =  grid.is_correct(changed);
 
     if !rvalue.0 {
@@ -524,8 +528,13 @@ impl Grid {
         }
 
         let next =
-            if next_branch.is_some() { next_branch }
-            else { self.best_free_point().map(|x| x.0) };
+            if next_branch.is_some() {
+                println!("Set branch {:?}", next_branch.unwrap());
+                next_branch
+            }
+            else {
+                self.best_free_point().map(|x| x.0)
+            };
 
         (correct, next)
     }
