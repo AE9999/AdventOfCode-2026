@@ -8,12 +8,12 @@ fn main() -> io::Result<()> {
 
     let input = read_input(input)?;
 
-    let res: usize = input.iter().map(|target| solve(target, Vec::new())).sum();
+    let res: usize = input.iter().map(|target| solve_quickly(target)).sum();
     println!("{} is the total number of required instructions", res);
 
     let input2 = input.concat();
 
-    let res = solve(&input2, Vec::new());
+    let res = solve_quickly(&input2);
 
     println!("{} is the fewest number of instructions required to reprint the single giant barcode",
              res);
@@ -21,56 +21,36 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 
-fn solve(target: &Vec<char>,
-         mut current_pattern: Vec<char>) -> usize {
+fn solve_quickly(target: &[char]) -> usize {
+    for i in 1..=target.len() {
+        let mut columns: Vec<Option<char>> = vec![None; i];
+        let mut valid = true;
 
-    let candidates =  &['r', 'o', 'y', 'g', 'b', 'v'];
+        for (index, &c) in target.iter().enumerate() {
+            if c == '?' {
+                continue;
+            }
 
-    let i = current_pattern.len();
+            let column = index % i;
 
-    for i in i..target.len() {
-        if current_pattern_prints_target(target, &current_pattern) {
-            return current_pattern.len();
+            match columns[column] {
+                None => {
+                    columns[column] = Some(c);
+                }
+                Some(existing) if existing != c => {
+                    valid = false;
+                    break;
+                }
+                _ => {}
+            }
         }
 
-        if target[i] == '?' {
-            return candidates.iter()
-                .map(|&c| {
-                    let mut next_pattern = current_pattern.clone();
-                    next_pattern.push(c);
-                    solve(target, next_pattern)
-                })
-                .min()
-                .unwrap();
-        } else {
-            current_pattern.push(target[i]);
+        if valid {
+            return i;
         }
     }
-    current_pattern.len()
+    0 // Empty target
 }
-
-fn current_pattern_prints_target(
-    target: &[char],
-    current_pattern: &[char],
-) -> bool {
-    if target.is_empty() {
-        return true;
-    }
-
-    if current_pattern.is_empty() {
-        return false;
-    }
-
-    let repetitions = target.len().div_ceil(current_pattern.len());
-    let repeated = current_pattern.repeat(repetitions);
-
-    repeated.windows(target.len()).any(|window| {
-        window.iter()
-            .zip(target.iter())
-            .all(|(p, t)| *t == '?' || p == t)
-    })
-}
-
 
 fn read_input(filename: &String) -> io::Result<Vec<Vec<char>>> {
     let file_in = File::open(filename)?;
