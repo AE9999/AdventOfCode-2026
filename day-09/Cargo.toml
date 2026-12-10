@@ -3,3 +3,7 @@ name = "day-08"
 version = "0.1.0"
 edition = "2021"
 
+[dependencies]
+good_lp = { version = "1.16", default-features = false, features = ["highs"] }
+indicatif = "0.18.6"
+
